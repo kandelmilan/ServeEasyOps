@@ -13,6 +13,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import com.serveeasy.ops.MainActivity
 import com.serveeasy.ops.features.auth.domain.Role
@@ -109,6 +110,17 @@ class LocationSharingService :
     override fun onLocationChanged(location: Location) {
         if (location.time >= (latestLocation?.time ?: 0L)) latestLocation = location
     }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onStatusChanged(
+        provider: String?,
+        status: Int,
+        extras: Bundle?,
+    ) = Unit
+
+    override fun onProviderEnabled(provider: String) = Unit
+
+    override fun onProviderDisabled(provider: String) = Unit
 
     private suspend fun postLocations() {
         while (scope.isActive) {

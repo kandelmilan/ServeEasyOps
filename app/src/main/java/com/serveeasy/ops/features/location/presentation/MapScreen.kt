@@ -1,7 +1,6 @@
 package com.serveeasy.ops.features.location.presentation
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
@@ -9,6 +8,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
 import android.provider.Settings
@@ -69,6 +69,7 @@ fun MapScreen(
     val activeBookingId by LocationSharingService.activeBookingId.collectAsStateWithLifecycle()
     var currentLocation by remember { mutableStateOf<Location?>(null) }
     var locationMessage by remember { mutableStateOf<String?>(null) }
+    var mapLoaded by remember { mutableStateOf(false) }
     var permissionAsked by rememberSaveable { mutableStateOf(false) }
     var hasPermission by remember {
         mutableStateOf(
@@ -95,13 +96,6 @@ fun MapScreen(
             permissionAsked = true
             hasPermission = result.values.any { it }
         }
-    val permanentlyDenied =
-        permissionAsked &&
-            !hasPermission &&
-            (context as? Activity)?.let { activity ->
-                !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) &&
-                    !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
-            } == true
     val camera =
         rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(LatLng(27.7172, 85.3240), 12f)
@@ -123,6 +117,17 @@ fun MapScreen(
                     override fun onLocationChanged(location: Location) {
                         currentLocation = location
                     }
+
+                    @Suppress("OVERRIDE_DEPRECATION")
+                    override fun onStatusChanged(
+                        provider: String?,
+                        status: Int,
+                        extras: Bundle?,
+                    ) = Unit
+
+                    override fun onProviderEnabled(provider: String) = Unit
+
+                    override fun onProviderDisabled(provider: String) = Unit
                 }
             if (provider == null) {
                 locationMessage = "Turn on your phone's Location setting to see your position."
@@ -150,14 +155,15 @@ fun MapScreen(
             }
         }
     }
-    LaunchedEffect(currentLocation, bookingId) {
-        if (bookingId != null) return@LaunchedEffect
+    LaunchedEffect(currentLocation, bookingId, mapLoaded) {
+        if (bookingId != null || !mapLoaded) return@LaunchedEffect
         currentLocation?.let { location ->
             locationMessage = null
             camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), 16f))
         }
     }
-    LaunchedEffect(bookingId, state.bookings) {
+    LaunchedEffect(bookingId, state.bookings, mapLoaded) {
+        if (!mapLoaded) return@LaunchedEffect
         val booking = state.bookings.firstOrNull { it.id == bookingId }
         if (booking?.latitude != null && booking.longitude != null) {
             camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(booking.latitude, booking.longitude), 15f))
@@ -169,6 +175,7 @@ fun MapScreen(
             GoogleMap(
                 modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)),
                 cameraPositionState = camera,
+                onMapLoaded = { mapLoaded = true },
                 properties = MapProperties(isMyLocationEnabled = hasPermission),
                 uiSettings = MapUiSettings(myLocationButtonEnabled = hasPermission),
             ) {
@@ -222,7 +229,10 @@ fun MapScreen(
         }
         if (!hasPermission) {
             Text("Allow location access to show your position and share updates for a booking.")
-            if (permanentlyDenied) {
+            OutlinedButton(onClick = {
+                permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }) { Text("Allow location") }
+            if (permissionAsked) {
                 OutlinedButton(onClick = {
                     context.startActivity(
                         Intent(
@@ -231,10 +241,6 @@ fun MapScreen(
                         ),
                     )
                 }) { Text("Open app settings") }
-            } else {
-                OutlinedButton(onClick = {
-                    permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }) { Text("Allow location") }
             }
         }
         if (activeBookingId != null) {

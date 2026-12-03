@@ -1,7 +1,6 @@
 package com.serveeasy.ops.features.bookings.presentation
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -58,13 +57,6 @@ fun BookingDetailScreen(
     val hasLocationPermission =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    val permanentlyDenied =
-        permissionAsked &&
-            permissionError &&
-            (context as? Activity)?.let { activity ->
-                !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) &&
-                    !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
-            } == true
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = { viewModel.load(id) }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -85,7 +77,7 @@ fun BookingDetailScreen(
                             "Allow location to share your position while this booking is in progress.",
                             color = MaterialTheme.colorScheme.error,
                         )
-                        if (permanentlyDenied) {
+                        if (permissionAsked) {
                             OutlinedButton(onClick = {
                                 context.startActivity(
                                     Intent(
@@ -101,7 +93,10 @@ fun BookingDetailScreen(
             }
             state.booking?.let { booking ->
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             DetailLine("Customer", booking.customerName)
                             DetailLine("Service", booking.serviceName)
@@ -114,7 +109,10 @@ fun BookingDetailScreen(
                     }
                 }
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (booking.pendingSync) {
                                 Text(
