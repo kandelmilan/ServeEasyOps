@@ -82,18 +82,22 @@ class LocationSharingService :
         }
         try {
             locationManager.removeUpdates(this)
-            val provider =
-                when {
-                    locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-                    locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-                    else -> null
-                }
-            if (provider == null) {
+            val providers =
+                listOfNotNull(
+                    LocationManager.NETWORK_PROVIDER.takeIf { locationManager.isProviderEnabled(it) },
+                    LocationManager.GPS_PROVIDER.takeIf {
+                        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+                            locationManager.isProviderEnabled(it)
+                    },
+                )
+            if (providers.isEmpty()) {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            locationManager.requestLocationUpdates(provider, UPDATE_INTERVAL_MS, 0f, this)
-            locationManager.getLastKnownLocation(provider)?.let(::onLocationChanged)
+            providers.forEach { provider ->
+                locationManager.requestLocationUpdates(provider, UPDATE_INTERVAL_MS, 0f, this)
+                locationManager.getLastKnownLocation(provider)?.let(::onLocationChanged)
+            }
             postingJob?.cancel()
             postingJob = scope.launch { postLocations() }
         } catch (_: SecurityException) {
@@ -103,7 +107,7 @@ class LocationSharingService :
     }
 
     override fun onLocationChanged(location: Location) {
-        latestLocation = location
+        if (location.time >= (latestLocation?.time ?: 0L)) latestLocation = location
     }
 
     private suspend fun postLocations() {
@@ -119,9 +123,11 @@ class LocationSharingService :
                 stopSelf()
                 return
             }
-            if (location != null && System.currentTimeMillis() - location.time < MAX_FIX_AGE_MS) {
-                runCatching { repository.send(id, location.latitude, location.longitude) }
+            if (location == null || System.currentTimeMillis() - location.time >= MAX_FIX_AGE_MS) {
+                delay(10_000L)
+                continue
             }
+            runCatching { repository.send(id, location.latitude, location.longitude) }
             delay(UPDATE_INTERVAL_MS)
         }
     }

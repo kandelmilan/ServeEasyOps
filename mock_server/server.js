@@ -138,6 +138,11 @@ async function handle(req, res) {
     const latest = devices.at(-1);
     return latest ? send(res, 200, { token: latest.token }) : error(res, 404, 'NOT_FOUND', 'No device registered');
   }
+  if (method === 'GET' && path === '/__test/locations/latest') {
+    if (user.role !== 'ADMIN') return error(res, 403, 'ROLE_FORBIDDEN', 'Admin role required');
+    const latest = locations.at(-1);
+    return latest ? send(res, 200, latest) : error(res, 404, 'NOT_FOUND', 'No location received');
+  }
   if (method === 'GET' && path === '/admin/bookings') {
     const number = Number(url.searchParams.get('page') ?? 1);
     if (!Number.isInteger(number) || number < 1) return error(res, 400, 'BAD_PAGE', 'page must be positive');

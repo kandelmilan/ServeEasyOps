@@ -49,6 +49,7 @@ class _CatalogueAppState extends ConsumerState<CatalogueApp> {
     final session = ref.watch(sessionProvider);
     return MaterialApp(
       title: 'ServeEasy Services',
+      debugShowCheckedModeBanner: false,
       theme: catalogueTheme(Brightness.light),
       darkTheme: catalogueTheme(Brightness.dark),
       home: loading

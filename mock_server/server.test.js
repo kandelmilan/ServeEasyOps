@@ -70,6 +70,8 @@ test('location, device registration and failure switch work', async () => {
   const location = { booking_id: 'booking-1', lat: 27.7, lng: 85.3, recorded_at: new Date().toISOString() };
   assert.equal((await call('/staff/location', 'POST', location, staffToken)).status, 200);
   assert.equal((await call('/staff/location', 'POST', location)).status, 403);
+  assert.equal((await call('/__test/locations/latest')).body.booking_id, 'booking-1');
+  assert.equal((await call('/__test/locations/latest', 'GET', undefined, staffToken)).status, 403);
   assert.equal((await call('/devices', 'POST', { token: 'fcm-demo' })).status, 200);
   assert.equal((await call('/__test/devices/latest')).body.token, 'fcm-demo');
   assert.equal((await call('/__test/devices/latest', 'GET', undefined, staffToken)).status, 403);

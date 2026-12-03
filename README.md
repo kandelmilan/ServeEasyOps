@@ -103,7 +103,7 @@ The sync path is intentionally short: [CachedBookingRepository](app/src/main/jav
 
 ## Mock API
 
-The server implements login and `GET /auth/me`; booking list, detail and status updates; location and device registration; service list, detail, create, edit and activation; and `/ws/admin/bookings`. Booking list responses use pages of 10. ADMIN and STAFF may log in. Service writes require ADMIN; location posts require STAFF.
+The server implements login and `GET /auth/me`; booking list, detail and status updates; location and device registration; service list, detail, create, edit and activation; and `/ws/admin/bookings`. Booking list responses use pages of 10. ADMIN and STAFF may log in. Service writes require ADMIN; location posts require STAFF. For a local location-sharing check, an ADMIN can read the most recent staff post with `GET /__test/locations/latest`; it returns 404 until a fresh phone location is received.
 
 Send `X-Mock-Failure: 500` to force HTTP 500 or `X-Mock-Failure: network` to close the connection. Send `X-Mock-Failure: conflict` on a booking status PATCH for HTTP 409 with the authoritative booking. A mismatched `expectedVersion` also causes 409. Authenticated `POST /__test/reset` restores seed data; `POST /__test/events` with `{"type":"booking.updated","bookingId":"booking-1"}` sends a WebSocket event. ADMIN can `POST /__test/bookings` with `customerName`, `serviceName` and `date` to create a booking and broadcast `booking.created`; a cancellation broadcasts `booking.cancelled`. The Node tests demonstrate these controls.
 
