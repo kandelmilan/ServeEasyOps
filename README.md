@@ -107,4 +107,5 @@ The server implements login and `GET /auth/me`; booking list, detail and status 
 
 Send `X-Mock-Failure: 500` to force HTTP 500 or `X-Mock-Failure: network` to close the connection. Send `X-Mock-Failure: conflict` on a booking status PATCH for HTTP 409 with the authoritative booking. A mismatched `expectedVersion` also causes 409. Authenticated `POST /__test/reset` restores seed data; `POST /__test/events` with `{"type":"booking.updated","bookingId":"booking-1"}` sends a WebSocket event. ADMIN can `POST /__test/bookings` with `customerName`, `serviceName` and `date` to create a booking and broadcast `booking.created`; a cancellation broadcasts `booking.cancelled`. The Node tests demonstrate these controls.
 
-See [implementation plan](docs/IMPLEMENTATION_PLAN.md) for architecture boundaries and remaining phases. Do not commit API keys, Firebase files, signing credentials or private keystores.
+See the [architecture write-up](docs/ARCHITECTURE.md) for the data flow and Kotlin–Flutter bridge, and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for progress and remaining checks. [API 26 demo screenshots](docs/demo/) show the dashboard, bookings, map, and Flutter catalogue. Do not commit API keys, Firebase files, signing credentials or private keystores.
+# ServeEasyOps
