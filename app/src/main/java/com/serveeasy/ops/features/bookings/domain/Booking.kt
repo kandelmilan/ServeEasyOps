@@ -3,20 +3,32 @@ package com.serveeasy.ops.features.bookings.domain
 import java.time.Instant
 
 enum class BookingStatus {
-    PENDING, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED;
+    PENDING,
+    CONFIRMED,
+    IN_PROGRESS,
+    COMPLETED,
+    CANCELLED,
+    ;
 
-    fun nextStatuses(): List<BookingStatus> = when (this) {
-        PENDING -> listOf(CONFIRMED, CANCELLED)
-        CONFIRMED -> listOf(IN_PROGRESS, CANCELLED)
-        IN_PROGRESS -> listOf(COMPLETED)
-        COMPLETED, CANCELLED -> emptyList()
-    }
+    fun nextStatuses(): List<BookingStatus> =
+        when (this) {
+            PENDING -> listOf(CONFIRMED, CANCELLED)
+            CONFIRMED -> listOf(IN_PROGRESS, CANCELLED)
+            IN_PROGRESS -> listOf(COMPLETED)
+            COMPLETED, CANCELLED -> emptyList()
+        }
 
-    val label: String get() = name.replace('_', ' ').lowercase()
-        .replaceFirstChar { it.uppercase() }
+    val label: String get() =
+        name
+            .replace('_', ' ')
+            .lowercase()
+            .replaceFirstChar { it.uppercase() }
 }
 
-data class StatusChange(val status: BookingStatus, val changedAt: String)
+data class StatusChange(
+    val status: BookingStatus,
+    val changedAt: String,
+)
 
 data class Booking(
     val id: String,
@@ -34,14 +46,14 @@ data class Booking(
     val lastSyncedAt: Instant? = null,
     val fromCache: Boolean = false,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
 )
 
 data class BookingFilter(
     val query: String = "",
     val status: BookingStatus? = null,
     val from: String? = null,
-    val to: String? = null
+    val to: String? = null,
 )
 
 data class BookingPage(
@@ -50,5 +62,5 @@ data class BookingPage(
     val total: Int,
     val totalPages: Int,
     val fromCache: Boolean = false,
-    val lastSyncedAt: Instant? = null
+    val lastSyncedAt: Instant? = null,
 )

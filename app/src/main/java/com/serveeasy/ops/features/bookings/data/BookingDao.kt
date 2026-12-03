@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
-import androidx.room.PrimaryKey
 import androidx.room.Query
 
 @Entity(tableName = "bookings", primaryKeys = ["userId", "id"])
@@ -24,7 +23,7 @@ data class BookingEntity(
     val syncIssue: String?,
     val fetchedAt: Long,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
 )
 
 @Entity(tableName = "pending_booking_status", primaryKeys = ["userId", "bookingId"])
@@ -33,7 +32,7 @@ data class PendingStatusEntity(
     val bookingId: String,
     val targetStatus: String,
     val expectedVersion: Int,
-    val createdAt: Long
+    val createdAt: Long,
 )
 
 @Dao
@@ -45,29 +44,52 @@ interface BookingDao {
     suspend fun savePending(change: PendingStatusEntity)
 
     @Query("SELECT * FROM bookings WHERE userId = :userId AND id = :id")
-    suspend fun get(userId: String, id: String): BookingEntity?
+    suspend fun get(
+        userId: String,
+        id: String,
+    ): BookingEntity?
 
     @Query("SELECT COUNT(*) FROM bookings WHERE userId = :userId")
     suspend fun cachedCount(userId: String): Int
 
-    @Query("""SELECT * FROM bookings WHERE userId = :userId
+    @Query(
+        """SELECT * FROM bookings WHERE userId = :userId
         AND (:query = '' OR customerName LIKE '%' || :query || '%')
         AND (:status IS NULL OR COALESCE(pendingStatus, status) = :status)
         AND (:fromDate IS NULL OR date >= :fromDate)
         AND (:toDate IS NULL OR date <= :toDate)
-        ORDER BY date DESC, id LIMIT 10 OFFSET :offset""")
-    suspend fun list(userId: String, query: String, status: String?, fromDate: String?, toDate: String?, offset: Int): List<BookingEntity>
+        ORDER BY date DESC, id LIMIT 10 OFFSET :offset""",
+    )
+    suspend fun list(
+        userId: String,
+        query: String,
+        status: String?,
+        fromDate: String?,
+        toDate: String?,
+        offset: Int,
+    ): List<BookingEntity>
 
-    @Query("""SELECT COUNT(*) FROM bookings WHERE userId = :userId
+    @Query(
+        """SELECT COUNT(*) FROM bookings WHERE userId = :userId
         AND (:query = '' OR customerName LIKE '%' || :query || '%')
         AND (:status IS NULL OR COALESCE(pendingStatus, status) = :status)
         AND (:fromDate IS NULL OR date >= :fromDate)
-        AND (:toDate IS NULL OR date <= :toDate)""")
-    suspend fun count(userId: String, query: String, status: String?, fromDate: String?, toDate: String?): Int
+        AND (:toDate IS NULL OR date <= :toDate)""",
+    )
+    suspend fun count(
+        userId: String,
+        query: String,
+        status: String?,
+        fromDate: String?,
+        toDate: String?,
+    ): Int
 
     @Query("SELECT * FROM pending_booking_status WHERE userId = :userId ORDER BY createdAt")
     suspend fun pending(userId: String): List<PendingStatusEntity>
 
     @Query("DELETE FROM pending_booking_status WHERE userId = :userId AND bookingId = :bookingId")
-    suspend fun deletePending(userId: String, bookingId: String)
+    suspend fun deletePending(
+        userId: String,
+        bookingId: String,
+    )
 }

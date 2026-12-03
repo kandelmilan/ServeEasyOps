@@ -5,5 +5,5 @@ data class SavedNotification(
     val title: String,
     val body: String,
     val bookingId: String?,
-    val receivedAt: Long
+    val receivedAt: Long,
 )

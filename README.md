@@ -48,6 +48,7 @@ cd ..
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:assembleMockDebug :app:assembleStagingDebug
 ./gradlew :app:testMockDebugUnitTest
+./gradlew :app:ktlintCheck
 ./gradlew :app:lintMockDebug :app:compileMockDebugAndroidTestKotlin
 ```
 

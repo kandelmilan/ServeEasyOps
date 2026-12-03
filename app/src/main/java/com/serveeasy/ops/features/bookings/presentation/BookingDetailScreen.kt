@@ -24,8 +24,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,26 +44,32 @@ fun BookingDetailScreen(
     viewModel: BookingDetailViewModel,
     isStaff: Boolean,
     onBack: () -> Unit,
-    onOpenMap: () -> Unit
+    onOpenMap: () -> Unit,
 ) {
     val context = LocalContext.current
     var permissionAsked by rememberSaveable { mutableStateOf(false) }
     var permissionError by rememberSaveable { mutableStateOf(false) }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        permissionAsked = true
-        permissionError = result.values.none { it }
-        if (!permissionError) viewModel.changeStatus(BookingStatus.IN_PROGRESS)
-    }
-    val hasLocationPermission = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-        context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    val permanentlyDenied = permissionAsked && permissionError && (context as? Activity)?.let { activity ->
-        !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) &&
-            !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
-    } == true
+    val locationPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            permissionAsked = true
+            permissionError = result.values.none { it }
+            if (!permissionError) viewModel.changeStatus(BookingStatus.IN_PROGRESS)
+        }
+    val hasLocationPermission =
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val permanentlyDenied =
+        permissionAsked &&
+            permissionError &&
+            (context as? Activity)?.let { activity ->
+                !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) &&
+                    !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+            } == true
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = { viewModel.load(id) }) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,11 +81,20 @@ fun BookingDetailScreen(
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                     if (permissionError) {
-                        Text("Allow location to share your position while this booking is in progress.", color = MaterialTheme.colorScheme.error)
-                        if (permanentlyDenied) OutlinedButton(onClick = {
-                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}")))
-                        }) { Text("Open app settings") }
+                        Text(
+                            "Allow location to share your position while this booking is in progress.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (permanentlyDenied) {
+                            OutlinedButton(onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }) { Text("Open app settings") }
+                        }
                     }
                     if (state.error != null) OutlinedButton(onClick = { viewModel.load(id) }) { Text("Retry") }
                 }
@@ -101,16 +116,33 @@ fun BookingDetailScreen(
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (booking.pendingSync) Text("Pending sync. Further changes are available after syncing.", color = MaterialTheme.colorScheme.secondary)
+                            if (booking.pendingSync) {
+                                Text(
+                                    "Pending sync. Further changes are available after syncing.",
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                             booking.syncIssue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             Text("Change status", style = MaterialTheme.typography.titleMedium)
-                            if (!booking.pendingSync) booking.status.nextStatuses().forEach { next ->
-                                Button(onClick = {
-                                    if (isStaff && next == BookingStatus.IN_PROGRESS && !hasLocationPermission) {
-                                        locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                    } else viewModel.changeStatus(next)
-                                }, enabled = !state.saving,
-                                    modifier = Modifier.fillMaxWidth()) { Text("Mark ${next.label}") }
+                            if (!booking.pendingSync) {
+                                booking.status.nextStatuses().forEach { next ->
+                                    Button(
+                                        onClick = {
+                                            if (isStaff && next == BookingStatus.IN_PROGRESS && !hasLocationPermission) {
+                                                locationPermission.launch(
+                                                    arrayOf(
+                                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                    ),
+                                                )
+                                            } else {
+                                                viewModel.changeStatus(next)
+                                            }
+                                        },
+                                        enabled = !state.saving,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text("Mark ${next.label}") }
+                                }
                             }
                             if (state.saving) CircularProgressIndicator()
                             Text("Status history", style = MaterialTheme.typography.titleMedium)
@@ -119,7 +151,10 @@ fun BookingDetailScreen(
                     }
                 }
                 items(booking.statusHistory) { change ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(change.status.label)
                         Text(change.changedAt.take(16).replace('T', ' '))
                     }
@@ -130,7 +165,10 @@ fun BookingDetailScreen(
 }
 
 @Composable
-private fun DetailLine(label: String, value: String) {
+private fun DetailLine(
+    label: String,
+    value: String,
+) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value)

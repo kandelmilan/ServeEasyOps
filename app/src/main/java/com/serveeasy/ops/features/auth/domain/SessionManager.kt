@@ -11,54 +11,80 @@ import javax.inject.Singleton
 
 sealed interface SessionState {
     data object Loading : SessionState
+
     data object SignedOut : SessionState
-    data class SignedIn(val user: AuthUser) : SessionState
-    data class RestoreError(val message: String) : SessionState
+
+    data class SignedIn(
+        val user: AuthUser,
+    ) : SessionState
+
+    data class RestoreError(
+        val message: String,
+    ) : SessionState
 }
 
 @Singleton
-class SessionManager @Inject constructor(private val tokenStore: TokenStore) {
-    private val mutex = Mutex()
-    private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
-    val state = _state.asStateFlow()
+class SessionManager
+    @Inject
+    constructor(
+        private val tokenStore: TokenStore,
+    ) {
+        private val mutex = Mutex()
+        private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
+        val state = _state.asStateFlow()
 
-    @Volatile private var token: String? = null
-    fun currentToken(): String? = token
-    fun restoring() { _state.value = SessionState.Loading }
+        @Volatile private var token: String? = null
 
-    suspend fun restoreToken(): Boolean = mutex.withLock {
-        try {
-            token = tokenStore.read()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            tokenStore.clear()
-            token = null
+        fun currentToken(): String? = token
+
+        fun restoring() {
+            _state.value = SessionState.Loading
         }
-        if (token == null) _state.value = SessionState.SignedOut
-        token != null
-    }
 
-    suspend fun signIn(value: String, user: AuthUser) = mutex.withLock {
-        tokenStore.write(value)
-        token = value
-        _state.value = SessionState.SignedIn(user)
-    }
+        suspend fun restoreToken(): Boolean =
+            mutex.withLock {
+                try {
+                    token = tokenStore.read()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    tokenStore.clear()
+                    token = null
+                }
+                if (token == null) _state.value = SessionState.SignedOut
+                token != null
+            }
 
-    fun restored(user: AuthUser) { _state.value = SessionState.SignedIn(user) }
-    fun restoreFailed(message: String) { _state.value = SessionState.RestoreError(message) }
-
-    suspend fun signOut() = mutex.withLock {
-        token = null
-        tokenStore.clear()
-        _state.value = SessionState.SignedOut
-    }
-
-    suspend fun signOutIfCurrent(failedToken: String) = mutex.withLock {
-        if (token == failedToken) {
-            token = null
-            tokenStore.clear()
-            _state.value = SessionState.SignedOut
+        suspend fun signIn(
+            value: String,
+            user: AuthUser,
+        ) = mutex.withLock {
+            tokenStore.write(value)
+            token = value
+            _state.value = SessionState.SignedIn(user)
         }
+
+        fun restored(user: AuthUser) {
+            _state.value = SessionState.SignedIn(user)
+        }
+
+        fun restoreFailed(message: String) {
+            _state.value = SessionState.RestoreError(message)
+        }
+
+        suspend fun signOut() =
+            mutex.withLock {
+                token = null
+                tokenStore.clear()
+                _state.value = SessionState.SignedOut
+            }
+
+        suspend fun signOutIfCurrent(failedToken: String) =
+            mutex.withLock {
+                if (token == failedToken) {
+                    token = null
+                    tokenStore.clear()
+                    _state.value = SessionState.SignedOut
+                }
+            }
     }
-}

@@ -9,7 +9,10 @@ import com.serveeasy.ops.features.bookings.data.BookingEntity
 import com.serveeasy.ops.features.bookings.data.PendingStatusEntity
 
 @Entity(tableName = "sync_metadata")
-data class SyncMetadata(@PrimaryKey val key: String, val value: String)
+data class SyncMetadata(
+    @PrimaryKey val key: String,
+    val value: String,
+)
 
 @Database(entities = [SyncMetadata::class, BookingEntity::class, PendingStatusEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {

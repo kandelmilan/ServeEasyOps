@@ -1,28 +1,33 @@
 package com.serveeasy.ops
 
-import android.os.Bundle
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.google.firebase.FirebaseApp
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.messaging.FirebaseMessaging
+import com.serveeasy.ops.core.bridge.CatalogueBridge
 import com.serveeasy.ops.core.navigation.AppNavigation
-import com.serveeasy.ops.core.theme.ServeEasyTheme
 import com.serveeasy.ops.core.theme.AppBackground
+import com.serveeasy.ops.core.theme.ServeEasyTheme
 import com.serveeasy.ops.features.auth.domain.SessionState
 import com.serveeasy.ops.features.auth.presentation.AuthViewModel
 import com.serveeasy.ops.features.auth.presentation.LoginScreen
@@ -30,27 +35,24 @@ import com.serveeasy.ops.features.auth.presentation.RestoreScreen
 import com.serveeasy.ops.features.bookings.presentation.BookingDetailViewModel
 import com.serveeasy.ops.features.bookings.presentation.BookingsViewModel
 import com.serveeasy.ops.features.dashboard.presentation.DashboardViewModel
+import com.serveeasy.ops.features.location.data.LocationSharingService
+import com.serveeasy.ops.features.location.presentation.MapViewModel
 import com.serveeasy.ops.features.notifications.data.DeviceRegistrar
 import com.serveeasy.ops.features.notifications.data.NotificationStore
 import com.serveeasy.ops.features.notifications.presentation.NotificationViewModel
-import com.serveeasy.ops.features.location.data.LocationSharingService
-import com.serveeasy.ops.features.location.presentation.MapViewModel
-import com.serveeasy.ops.core.bridge.CatalogueBridge
-import com.google.firebase.FirebaseApp
-import com.google.firebase.analytics.FirebaseAnalytics
-import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var deviceRegistrar: DeviceRegistrar
+
     @Inject lateinit var notificationStore: NotificationStore
+
     @Inject lateinit var catalogueBridge: CatalogueBridge
     private val bookingToOpen = mutableStateOf<String?>(null)
     private val authViewModel: AuthViewModel by viewModels()
@@ -79,30 +81,48 @@ class MainActivity : ComponentActivity() {
                             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                                 lifecycleScope.launch { runCatching { deviceRegistrar.register(token) } }
                             }
-                            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         }
                     }
                     when (val current = session) {
-                        SessionState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        SessionState.SignedOut -> LoginScreen(login, authViewModel::setEmail, authViewModel::setPassword, authViewModel::login)
-                        is SessionState.RestoreError -> RestoreScreen(current.message, authViewModel::restoreSession, authViewModel::signOut)
-                        is SessionState.SignedIn -> AppNavigation(
-                            onSignOut = {
-                                notificationViewModel.clear()
-                                authViewModel.signOut()
-                            },
-                            role = current.user.role,
-                            bookingToOpen = bookingToOpen.value,
-                            onBookingOpened = { bookingToOpen.value = null },
-                            openServices = ::openCatalogue,
-                            dashboard = dashboardViewModel,
-                            bookings = bookingsViewModel,
-                            detail = bookingDetailViewModel,
-                            notifications = notificationViewModel,
-                            map = mapViewModel
-                        )
+                        SessionState.Loading ->
+                            Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) { CircularProgressIndicator() }
+                        SessionState.SignedOut ->
+                            LoginScreen(
+                                login,
+                                authViewModel::setEmail,
+                                authViewModel::setPassword,
+                                authViewModel::login,
+                            )
+                        is SessionState.RestoreError ->
+                            RestoreScreen(
+                                current.message,
+                                authViewModel::restoreSession,
+                                authViewModel::signOut,
+                            )
+                        is SessionState.SignedIn ->
+                            AppNavigation(
+                                onSignOut = {
+                                    notificationViewModel.clear()
+                                    authViewModel.signOut()
+                                },
+                                role = current.user.role,
+                                bookingToOpen = bookingToOpen.value,
+                                onBookingOpened = { bookingToOpen.value = null },
+                                openServices = ::openCatalogue,
+                                dashboard = dashboardViewModel,
+                                bookings = bookingsViewModel,
+                                detail = bookingDetailViewModel,
+                                notifications = notificationViewModel,
+                                map = mapViewModel,
+                            )
                     }
                 }
             }
@@ -114,7 +134,8 @@ class MainActivity : ComponentActivity() {
             val engine = FlutterEngine(this)
             catalogueBridge.attach(engine)
             engine.dartExecutor.executeDartEntrypoint(
-                io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint.createDefault()
+                io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
+                    .createDefault(),
             )
             FlutterEngineCache.getInstance().put("catalogue", engine)
         }
@@ -131,7 +152,10 @@ class MainActivity : ComponentActivity() {
     private fun saveOpenedNotification(intent: Intent) {
         val title = intent.getStringExtra("title") ?: return
         val body = intent.getStringExtra("body") ?: return
-        val id = intent.getStringExtra("google.message_id") ?: java.util.UUID.randomUUID().toString()
+        val id =
+            intent.getStringExtra("google.message_id") ?: java.util.UUID
+                .randomUUID()
+                .toString()
         notificationStore.save(id, title, body, bookingIdFrom(intent))
     }
 
@@ -143,5 +167,7 @@ class MainActivity : ComponentActivity() {
         return intent.getStringExtra(EXTRA_BOOKING_ID)
     }
 
-    companion object { const val EXTRA_BOOKING_ID = "bookingId" }
+    companion object {
+        const val EXTRA_BOOKING_ID = "bookingId"
+    }
 }

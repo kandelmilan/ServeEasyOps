@@ -18,7 +18,7 @@ class DashboardScreenTest {
             DashboardScreen(
                 DashboardUiState(error = "Could not load bookings"),
                 onRefresh = { retried = true },
-                onOpenBookings = { openedBookings = true }
+                onOpenBookings = { openedBookings = true },
             )
         }
 

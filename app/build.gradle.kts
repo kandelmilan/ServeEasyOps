@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
+    alias(libs.plugins.ktlint)
 }
 
 if (file("google-services.json").exists()) {
@@ -14,14 +15,17 @@ if (file("google-services.json").exists()) {
     pluginManager.apply("com.google.firebase.crashlytics")
 }
 
-val signingProperties = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
-    Properties().apply { file.inputStream().use(::load) }
-}
-val localProperties = rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
-    Properties().apply { file.inputStream().use(::load) }
-}
-val mapsApiKey = providers.gradleProperty("mapsApiKey").orNull
-    ?: localProperties?.getProperty("mapsApiKey").orEmpty()
+val signingProperties =
+    rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use(::load) }
+    }
+val localProperties =
+    rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use(::load) }
+    }
+val mapsApiKey =
+    providers.gradleProperty("mapsApiKey").orNull
+        ?: localProperties?.getProperty("mapsApiKey").orEmpty()
 
 android {
     namespace = "com.serveeasy.ops"
@@ -72,7 +76,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

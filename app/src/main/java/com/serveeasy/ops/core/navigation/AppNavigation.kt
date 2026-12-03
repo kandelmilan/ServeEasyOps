@@ -1,35 +1,36 @@
 package com.serveeasy.ops.core.navigation
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.HomeRepairService
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.EventNote
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.HomeRepairService
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.serveeasy.ops.features.auth.domain.Role
 import com.serveeasy.ops.features.bookings.presentation.BookingDetailScreen
 import com.serveeasy.ops.features.bookings.presentation.BookingDetailViewModel
 import com.serveeasy.ops.features.bookings.presentation.BookingsScreen
@@ -38,12 +39,16 @@ import com.serveeasy.ops.features.dashboard.presentation.DashboardScreen
 import com.serveeasy.ops.features.dashboard.presentation.DashboardViewModel
 import com.serveeasy.ops.features.location.presentation.MapScreen
 import com.serveeasy.ops.features.location.presentation.MapViewModel
-import com.serveeasy.ops.features.auth.domain.Role
 import com.serveeasy.ops.features.notifications.presentation.NotificationViewModel
 import com.serveeasy.ops.features.notifications.presentation.NotificationsScreen
 
-private enum class Destination(val label: String) {
-    Dashboard("Dashboard"), Bookings("Bookings"), Map("Map"), Services("Services")
+private enum class Destination(
+    val label: String,
+) {
+    Dashboard("Dashboard"),
+    Bookings("Bookings"),
+    Map("Map"),
+    Services("Services"),
 }
 
 @Composable
@@ -57,7 +62,7 @@ fun AppNavigation(
     bookings: BookingsViewModel,
     detail: BookingDetailViewModel,
     notifications: NotificationViewModel,
-    map: MapViewModel
+    map: MapViewModel,
 ) {
     val controller = rememberNavController()
     LaunchedEffect(bookingToOpen) {
@@ -66,9 +71,17 @@ fun AppNavigation(
             onBookingOpened()
         }
     }
-    val current = controller.currentBackStackEntryAsState().value?.destination?.route
+    val current =
+        controller
+            .currentBackStackEntryAsState()
+            .value
+            ?.destination
+            ?.route
     Scaffold(containerColor = Color.Transparent, topBar = {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text("ServeEasy Ops", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             Row {
                 IconButton(onClick = { controller.navigate("notifications") { launchSingleTop = true } }) {
@@ -81,22 +94,33 @@ fun AppNavigation(
         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             Destination.entries.forEach { destination ->
                 NavigationBarItem(
-                    selected = current == destination.name || (destination == Destination.Bookings && current?.startsWith("booking/") == true) || (destination == Destination.Map && current?.startsWith("map/") == true),
+                    selected =
+                        current == destination.name ||
+                            (destination == Destination.Bookings && current?.startsWith("booking/") == true) ||
+                            (destination == Destination.Map && current?.startsWith("map/") == true),
                     onClick = {
-                        if (destination == Destination.Services) openServices()
-                        else controller.navigate(destination.name) {
-                            popUpTo(Destination.Dashboard.name) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                        if (destination == Destination.Services) {
+                            openServices()
+                        } else {
+                            controller.navigate(destination.name) {
+                                popUpTo(Destination.Dashboard.name) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     },
-                    icon = { Icon(when (destination) {
-                        Destination.Dashboard -> Icons.Outlined.Dashboard
-                        Destination.Bookings -> Icons.AutoMirrored.Outlined.EventNote
-                        Destination.Map -> Icons.Outlined.Map
-                        Destination.Services -> Icons.Outlined.HomeRepairService
-                    }, contentDescription = destination.label) },
-                    label = { Text(destination.label) }
+                    icon = {
+                        Icon(
+                            when (destination) {
+                                Destination.Dashboard -> Icons.Outlined.Dashboard
+                                Destination.Bookings -> Icons.AutoMirrored.Outlined.EventNote
+                                Destination.Map -> Icons.Outlined.Map
+                                Destination.Services -> Icons.Outlined.HomeRepairService
+                            },
+                            contentDescription = destination.label,
+                        )
+                    },
+                    label = { Text(destination.label) },
                 )
             }
         }

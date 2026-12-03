@@ -6,7 +6,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class NotificationViewModel @Inject constructor(private val store: NotificationStore) : ViewModel() {
-    val notifications = store.notifications
-    fun clear() = store.clear()
-}
+class NotificationViewModel
+    @Inject
+    constructor(
+        private val store: NotificationStore,
+    ) : ViewModel() {
+        val notifications = store.notifications
+
+        fun clear() = store.clear()
+    }

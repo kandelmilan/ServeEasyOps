@@ -21,18 +21,21 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun NotificationsScreen(notifications: List<SavedNotification>, onOpenBooking: (String) -> Unit) {
+fun NotificationsScreen(
+    notifications: List<SavedNotification>,
+    onOpenBooking: (String) -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text("Notifications", style = MaterialTheme.typography.headlineMedium) }
         if (notifications.isEmpty()) {
             item {
                 Text(
                     "No notifications yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -43,13 +46,23 @@ fun NotificationsScreen(notifications: List<SavedNotification>, onOpenBooking: (
 }
 
 @Composable
-private fun NotificationCard(notification: SavedNotification, onOpenBooking: (String) -> Unit) {
-    val time = DateTimeFormatter.ofPattern("d MMM, h:mm a")
-        .format(Instant.ofEpochMilli(notification.receivedAt).atZone(ZoneId.systemDefault()))
-    Card(Modifier.fillMaxWidth().then(
-        if (notification.bookingId != null) Modifier.clickable { onOpenBooking(notification.bookingId) }
-        else Modifier
-    )) {
+private fun NotificationCard(
+    notification: SavedNotification,
+    onOpenBooking: (String) -> Unit,
+) {
+    val time =
+        DateTimeFormatter
+            .ofPattern("d MMM, h:mm a")
+            .format(Instant.ofEpochMilli(notification.receivedAt).atZone(ZoneId.systemDefault()))
+    Card(
+        Modifier.fillMaxWidth().then(
+            if (notification.bookingId != null) {
+                Modifier.clickable { onOpenBooking(notification.bookingId) }
+            } else {
+                Modifier
+            },
+        ),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(notification.title, style = MaterialTheme.typography.titleMedium)
             Text(notification.body, style = MaterialTheme.typography.bodyMedium)

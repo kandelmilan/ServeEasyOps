@@ -48,11 +48,20 @@ class BookingsViewModelTest {
     private class FakeRepository : BookingRepository {
         var loadCalls = 0
         override val changes: Flow<Unit> = emptyFlow()
-        override suspend fun list(filter: BookingFilter, page: Int): AppResult<BookingPage> {
+
+        override suspend fun list(
+            filter: BookingFilter,
+            page: Int,
+        ): AppResult<BookingPage> {
             loadCalls++
             return AppResult.Success(BookingPage(emptyList(), page, 0, 0))
         }
+
         override suspend fun get(id: String): AppResult<Booking> = error("Not used")
-        override suspend fun changeStatus(booking: Booking, status: BookingStatus): AppResult<Booking> = error("Not used")
+
+        override suspend fun changeStatus(
+            booking: Booking,
+            status: BookingStatus,
+        ): AppResult<Booking> = error("Not used")
     }
 }

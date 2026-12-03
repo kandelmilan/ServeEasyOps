@@ -11,18 +11,28 @@ data class LocationUpdate(
     @SerializedName("booking_id") val bookingId: String,
     @SerializedName("lat") val latitude: Double,
     @SerializedName("lng") val longitude: Double,
-    @SerializedName("recorded_at") val recordedAt: String
+    @SerializedName("recorded_at") val recordedAt: String,
 )
 
 interface LocationApi {
     @POST("staff/location")
-    suspend fun post(@Body update: LocationUpdate)
+    suspend fun post(
+        @Body update: LocationUpdate,
+    )
 }
 
-class LocationRepository @Inject constructor(retrofit: Retrofit) {
-    private val api = retrofit.create(LocationApi::class.java)
+class LocationRepository
+    @Inject
+    constructor(
+        retrofit: Retrofit,
+    ) {
+        private val api = retrofit.create(LocationApi::class.java)
 
-    suspend fun send(bookingId: String, latitude: Double, longitude: Double) {
-        api.post(LocationUpdate(bookingId, latitude, longitude, Instant.now().toString()))
+        suspend fun send(
+            bookingId: String,
+            latitude: Double,
+            longitude: Double,
+        ) {
+            api.post(LocationUpdate(bookingId, latitude, longitude, Instant.now().toString()))
+        }
     }
-}
