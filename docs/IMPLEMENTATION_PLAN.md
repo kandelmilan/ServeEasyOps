@@ -1,0 +1,30 @@
+# Implementation plan
+
+## Architecture
+
+One `app` module owns Compose UI, authentication, token storage and navigation. The official Flutter module is embedded as the `:flutter` library. Flutter uses Riverpod for the service catalogue and Dio for its API. Native features use data, domain and presentation folders. Domain entities and repository interfaces remain independent of Android, Room and Retrofit. Use cases are added only for meaningful business operations.
+
+The auth feature has a small domain model and repository interface, a Retrofit implementation, and a ViewModel. `SessionManager` owns the in-memory session and coordinates encrypted token storage; the repository does not depend on it, avoiding a dependency cycle. An OkHttp interceptor attaches the token and clears it on 401. Session restoration validates the token with `/auth/me`. Offline restoration keeps the token so the user can retry. The mock API uses one Node HTTP/WebSocket server, shared by native and future Flutter Dio clients.
+
+The mock flavor points to the emulator's host alias. Staging needs an externally supplied URL. Bookings now read through a Room-backed repository. Remote pages, details and WebSocket events are saved before the UI receives them. Status changes that fail because the network is unavailable are stored in a durable queue. WorkManager retries them when connected. Version conflicts restore the server booking and leave a visible sync issue for review. Cached bookings are scoped to the signed-in user.
+
+## Progress
+
+1. **Foundation — complete:** Gradle Kotlin DSL, version catalogue, Hilt, core networking/database/security/settings, Material 3, navigation, native shell, official Flutter add-to-app module, flavors and docs.
+2. **Mock API and authentication — coded:** shared HTTP/WebSocket mock server, seed data with customer coordinates, pagination and error controls, login returning `access_token`, role validation, encrypted JWT, authorization header, 401 logout and restart restoration. The available API 37 emulator was unstable, so interactive restart behavior still needs a phone check.
+3. **Dashboard and bookings — complete:** today's counts, customer search, status/date filters, pagination, detail and history, swipe refresh, last sync time, loading/empty/error/offline states, versioned status updates and focused transition tests. The mock debug APK and native unit tests pass. Interactive testing on an emulator remains pending because the available API 37 emulator was unstable in Phase 2.
+4. **Offline/live sync — coded:** Room tables and migrations through v3, cached list/detail reads, durable status queue, network-constrained WorkManager retry, conflict recovery, authenticated WebSocket reconnection and version ordering. The app now accepts new, updated and cancelled booking events. Pending and cached states appear in the UI. On-device end-to-end sync testing remains pending.
+5. **Maps/location — coded, device check pending:** Google Maps Compose shows today’s bookings as coloured markers; a selected future booking can also be opened on the map. Current-position centering, location permission including app-settings recovery, and staff-only foreground sharing are implemented. Sharing posts at about 60-second intervals and stops on completed/cancelled status or user request. The map has rendered on the user's phone; coordinates and the updated lifecycle need a phone check.
+6. **Firebase — coded, device verification pending:** The real `google-services.json` is present and the Android phone previously registered an FCM token with the mock server. Data messages use new and cancelled booking channels, refresh the affected booking, and deep-link to its detail. The Notifications screen stores handled messages. Crashlytics records API failures and has a debug crash action; Analytics records session, status and service events. Verify delivery, tap behavior, channels and reports on the phone/Firebase Console.
+7. **Flutter catalogue — implemented:** Riverpod providers, Dio, services data/domain/presentation, list/search/pagination, detail, forms and activation. A standalone login allows Flutter-only development.
+8. **Native–Flutter bridge — coded:** cached engine method channel for in-memory session, URL, service saves and unauthorized events; EventChannel streams connection and pending booking count. A service save triggers the native dashboard refresh signal.
+9. **Tests/release — partly complete:** native unit, Room DAO, mock API and Flutter widget tests pass. A Compose UI test compiles for retry/navigation but needs a device or emulator to run. The mock debug APK, Android lint (zero errors) and R8 staging release bundle build pass. The release AAB is unsigned; a signed, usable staging AAB requires a hosted API URL and local signing credentials. The available build disk was nearly full during verification.
+10. **Submission — pending:** The local Git repository is initialized. A GitHub repository and release, screenshots, screen recording, API 26/34+ device checks, StrictMode and final review remain. No Android device is currently attached. These are not verified by a successful build alone.
+
+## UI refinement
+
+The native shell, dashboard, bookings, detail, map and sign-in screens share a restrained green Material 3 palette, plain backgrounds, simple cards and clear status labels. The navigation bar uses recognizable icons. The Flutter catalogue, service detail, form and standalone sign-in use matching surfaces and spacing. Google Maps now renders after the user's Cloud configuration changes. A final phone check and screenshots remain.
+
+## Known build constraint
+
+The native host uses KSP 2.3.14 for Hilt and Room, so AGP 9's built-in Kotlin support remains enabled. Flutter 3.47.6's generated Gradle plugin still calls AGP's legacy DSL and fails without `android.newDsl=false`. Keep that single compatibility setting until a Flutter release supports the new AGP DSL. The generated Flutter Android module is not manually edited.
