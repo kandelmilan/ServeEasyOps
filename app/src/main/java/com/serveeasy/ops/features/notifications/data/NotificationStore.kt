@@ -3,8 +3,10 @@ package com.serveeasy.ops.features.notifications.data
 import android.content.Context
 import com.serveeasy.ops.features.notifications.domain.SavedNotification
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -16,9 +18,15 @@ class NotificationStore
     constructor(
         @ApplicationContext context: Context,
     ) {
-        private val preferences = context.getSharedPreferences("notifications", Context.MODE_PRIVATE)
-        private val _notifications = MutableStateFlow(read())
+        private val preferences by lazy { context.getSharedPreferences("notifications", Context.MODE_PRIVATE) }
+        private val _notifications = MutableStateFlow<List<SavedNotification>>(emptyList())
         val notifications = _notifications.asStateFlow()
+        private var loaded = false
+
+        suspend fun load() =
+            withContext(Dispatchers.IO) {
+                synchronized(this@NotificationStore) { ensureLoaded() }
+            }
 
         @Synchronized
         fun save(
@@ -27,6 +35,7 @@ class NotificationStore
             body: String,
             bookingId: String?,
         ) {
+            ensureLoaded()
             if (_notifications.value.any { it.id == id }) return
             val updated =
                 (
@@ -53,6 +62,13 @@ class NotificationStore
         fun clear() {
             preferences.edit().remove("items").apply()
             _notifications.value = emptyList()
+            loaded = true
+        }
+
+        private fun ensureLoaded() {
+            if (loaded) return
+            _notifications.value = read()
+            loaded = true
         }
 
         private fun read(): List<SavedNotification> =

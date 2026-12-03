@@ -56,6 +56,16 @@ Install `app/build/outputs/apk/mock/debug/app-mock-debug.apk` on an emulator to 
 
 For a physical Android phone on the same Wi-Fi, start the server with `HOST=0.0.0.0 npm start` and build with `-PmockBaseUrl=http://YOUR_COMPUTER_LAN_IP:3000/`. Allow the server through the computer firewall. The default `10.0.2.2` address works only in an Android emulator.
 
+For a phone connected by USB, keep `npm start` running and use USB port forwarding instead of a Wi-Fi address:
+
+```sh
+adb reverse tcp:3000 tcp:3000
+./gradlew :app:assembleMockDebug -PmockBaseUrl=http://127.0.0.1:3000/
+adb install -r app/build/outputs/apk/mock/debug/app-mock-debug.apk
+```
+
+Keep the USB cable connected while using this build. Re-run `adb reverse tcp:3000 tcp:3000` after reconnecting the phone.
+
 To display Google Maps, add `mapsApiKey=YOUR_RESTRICTED_KEY` to the ignored root `local.properties` and rebuild. You can also pass `-PmapsApiKey=YOUR_RESTRICTED_KEY` for a single build. The key is inserted into the Android manifest; restrict it to the app package and signing certificate in Google Cloud. Without it, location sharing still works but the map area explains that a key is needed. The map shows markers for today's bookings with coordinates: orange pending, blue confirmed, green in progress, purple completed and red cancelled. Tap a marker to open its booking. Staff can start sharing for an in-progress booking; the map also provides a Stop sharing button. ADMIN accounts can view the map but cannot post staff locations.
 
 The map asks the phone for its current position and centers there when a location fix is available; the blue dot is the phone's estimated position, and its accuracy depends on the device and permission granted. The location button on the map can center it again. Starting sharing for a booking sends the staff phone's latitude and longitude to the mock API about every 60 seconds while the foreground service runs. Sharing stops when the booking is completed or cancelled, or when staff taps Stop sharing. The mock API keeps these updates in memory for the demo; it does not display a staff tracking route. Booking markers show the customer's seeded address coordinates, which are separate from the staff phone's position.

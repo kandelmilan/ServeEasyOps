@@ -25,7 +25,7 @@ class KeystoreTokenStore
     constructor(
         @ApplicationContext context: Context,
     ) : TokenStore {
-        private val preferences = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+        private val preferences by lazy { context.getSharedPreferences("session", Context.MODE_PRIVATE) }
         private val alias = "serveeasy_auth_token"
 
         private fun key(): SecretKey {

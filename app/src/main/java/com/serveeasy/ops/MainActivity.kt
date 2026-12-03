@@ -40,10 +40,12 @@ import com.serveeasy.ops.features.location.presentation.MapViewModel
 import com.serveeasy.ops.features.notifications.data.DeviceRegistrar
 import com.serveeasy.ops.features.notifications.data.NotificationStore
 import com.serveeasy.ops.features.notifications.presentation.NotificationViewModel
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -53,7 +55,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var notificationStore: NotificationStore
 
-    @Inject lateinit var catalogueBridge: CatalogueBridge
+    @Inject lateinit var catalogueBridge: Lazy<CatalogueBridge>
     private val bookingToOpen = mutableStateOf<String?>(null)
     private val authViewModel: AuthViewModel by viewModels()
     private val dashboardViewModel: DashboardViewModel by viewModels()
@@ -132,7 +134,7 @@ class MainActivity : ComponentActivity() {
     private fun openCatalogue() {
         if (FlutterEngineCache.getInstance().get("catalogue") == null) {
             val engine = FlutterEngine(this)
-            catalogueBridge.attach(engine)
+            catalogueBridge.get().attach(engine)
             engine.dartExecutor.executeDartEntrypoint(
                 io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
                     .createDefault(),
@@ -156,7 +158,8 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("google.message_id") ?: java.util.UUID
                 .randomUUID()
                 .toString()
-        notificationStore.save(id, title, body, bookingIdFrom(intent))
+        val bookingId = bookingIdFrom(intent)
+        lifecycleScope.launch(Dispatchers.IO) { notificationStore.save(id, title, body, bookingId) }
     }
 
     private fun bookingIdFrom(intent: Intent): String? {

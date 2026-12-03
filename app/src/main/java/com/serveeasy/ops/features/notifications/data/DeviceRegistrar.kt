@@ -1,5 +1,8 @@
 package com.serveeasy.ops.features.notifications.data
 
+import dagger.Lazy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.POST
@@ -19,11 +22,11 @@ interface DeviceApi {
 class DeviceRegistrar
     @Inject
     constructor(
-        retrofit: Retrofit,
+        retrofit: Lazy<Retrofit>,
     ) {
-        private val api = retrofit.create(DeviceApi::class.java)
+        private val api by lazy { retrofit.get().create(DeviceApi::class.java) }
 
         suspend fun register(token: String) {
-            api.register(DeviceRequest(token))
+            withContext(Dispatchers.IO) { api.register(DeviceRequest(token)) }
         }
     }

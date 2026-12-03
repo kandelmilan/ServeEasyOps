@@ -6,7 +6,10 @@ import com.serveeasy.ops.features.auth.domain.AuthRepository
 import com.serveeasy.ops.features.auth.domain.AuthUser
 import com.serveeasy.ops.features.auth.domain.LoginResult
 import com.serveeasy.ops.features.auth.domain.Role
+import dagger.Lazy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
@@ -14,20 +17,20 @@ import javax.inject.Inject
 class RemoteAuthRepository
     @Inject
     constructor(
-        private val api: AuthApi,
+        private val api: Lazy<AuthApi>,
     ) : AuthRepository {
         override suspend fun login(
             email: String,
             password: String,
         ): AppResult<LoginResult> =
             request {
-                val response = api.login(LoginRequest(email, password))
+                val response = withContext(Dispatchers.IO) { api.get().login(LoginRequest(email, password)) }
                 LoginResult(response.accessToken, response.user.toDomain())
             }
 
         override suspend fun currentUser(): AppResult<AuthUser> =
             request {
-                api.currentUser().toDomain()
+                withContext(Dispatchers.IO) { api.get().currentUser().toDomain() }
             }
 
         private fun UserDto.toDomain(): AuthUser = AuthUser(id, email, Role.valueOf(role))
