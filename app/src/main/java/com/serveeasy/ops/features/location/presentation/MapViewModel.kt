@@ -18,6 +18,7 @@ data class MapUiState(
     val bookings: List<Booking> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
+    val showingSavedFallback: Boolean = false,
 )
 
 @HiltViewModel
@@ -42,26 +43,39 @@ class MapViewModel
                 viewModelScope.launch {
                     _state.value = _state.value.copy(loading = true, error = null)
                     val today = LocalDate.now().toString()
-                    val bookings = mutableListOf<Booking>()
-                    var page = 1
-                    do {
-                        when (val result = repository.list(BookingFilter(from = today, to = today), page)) {
-                            is AppResult.Success -> {
-                                bookings += result.value.items
-                                if (page >= result.value.totalPages) break
-                                page++
-                            }
-                            is AppResult.Failure -> {
-                                _state.value = MapUiState(bookings, error = "Could not load booking locations.")
-                                return@launch
+                    suspend fun loadPages(filter: BookingFilter): List<Booking>? {
+                        val loaded = mutableListOf<Booking>()
+                        var page = 1
+                        while (true) {
+                            when (val result = repository.list(filter, page)) {
+                                is AppResult.Success -> {
+                                    loaded += result.value.items
+                                    if (page >= result.value.totalPages) return loaded
+                                    page++
+                                }
+                                is AppResult.Failure -> return null
                             }
                         }
-                    } while (true)
+                    }
+                    val todayBookings = loadPages(BookingFilter(from = today, to = today))
+                    if (todayBookings == null) {
+                        _state.value = MapUiState(error = "Could not load booking locations.")
+                        return@launch
+                    }
+                    val showingSavedFallback = todayBookings.isEmpty()
+                    val bookings = if (showingSavedFallback) {
+                        loadPages(BookingFilter()) ?: run {
+                            _state.value = MapUiState(error = "Could not load booking locations.")
+                            return@launch
+                        }
+                    } else {
+                        todayBookings
+                    }.toMutableList()
                     if (selectedBookingId != null && bookings.none { it.id == selectedBookingId }) {
                         val selected = repository.get(selectedBookingId)
                         if (selected is AppResult.Success) bookings += selected.value
                     }
-                    _state.value = MapUiState(bookings)
+                    _state.value = MapUiState(bookings, showingSavedFallback = showingSavedFallback)
                 }
         }
     }

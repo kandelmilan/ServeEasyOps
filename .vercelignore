@@ -1,0 +1,6 @@
+/*
+!mock_server
+mock_server/.env*
+mock_server/.vercel/
+mock_server/node_modules/
+mock_server/*.test.js

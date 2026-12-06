@@ -71,7 +71,8 @@ android {
         }
         create("staging") {
             dimension = "environment"
-            val baseUrl = providers.gradleProperty("stagingBaseUrl").orNull ?: "https://staging.invalid/"
+            val baseUrl = providers.gradleProperty("stagingBaseUrl").orNull
+                ?: "https://mockserver-orcin-psi.vercel.app/"
             buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
         }
     }

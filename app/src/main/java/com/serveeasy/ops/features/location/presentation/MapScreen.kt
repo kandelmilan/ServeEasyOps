@@ -213,11 +213,15 @@ fun MapScreen(
         if (!state.loading && state.error == null && state.bookings.isEmpty()) {
             Text("No bookings with locations today.", style = MaterialTheme.typography.bodySmall)
         }
-        if (state.bookings.isNotEmpty()) {
+        if (state.showingSavedFallback && state.bookings.isNotEmpty()) {
             Text(
-                "${state.bookings.size} bookings today · Orange pending · Blue confirmed · Green in progress",
+                "No bookings were dated today; showing saved booking locations.",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (state.bookings.isNotEmpty()) {
+            Text("${state.bookings.size} booking locations · Orange pending · Blue confirmed · Green in progress", style = MaterialTheme.typography.bodySmall)
         }
         locationMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (hasPermission) {

@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.js", "test": "node --test" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "deploy": "cd .. && npx --yes vercel --prod"
+  },
   "dependencies": { "ws": "^8.18.3" }
 }

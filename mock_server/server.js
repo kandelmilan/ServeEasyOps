@@ -1,29 +1,46 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { loadState, saveState } from './state_store.js';
 
 const secret = process.env.MOCK_JWT_SECRET ?? 'serveeasy-local-only';
 const users = [
-  { id: 'admin-1', email: 'admin@serveeasy.test', password: 'admin123', role: 'ADMIN' },
-  { id: 'staff-1', email: 'staff@serveeasy.test', password: 'staff123', role: 'STAFF' },
+  { id: 'admin-1', email: 'admin@serveeasy.test', password: process.env.ADMIN_PASSWORD ?? 'admin@123', role: 'ADMIN' },
+  { id: 'staff-1', email: 'staff@serveeasy.test', password: process.env.STAFF_PASSWORD ?? 'staff@123', role: 'STAFF' },
   { id: 'guest-1', email: 'guest@serveeasy.test', password: 'guest123', role: 'GUEST' },
 ];
-const clients = new Set();
 const nextStatus = { PENDING: ['CONFIRMED', 'CANCELLED'], CONFIRMED: ['IN_PROGRESS', 'CANCELLED'], IN_PROGRESS: ['COMPLETED'], COMPLETED: [], CANCELLED: [] };
 
 function seedBookings() {
   const today = new Date().toISOString().slice(0, 10);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  return Array.from({ length: 24 }, (_, i) => ({
-    id: `booking-${i + 1}`, customerName: ['Asha Sharma', 'Bikash Rai', 'Nisha Gurung'][i % 3],
+  const demoBookings = [
+    ['booking-1', 'Maya Thapa', 'AC Repair', '12 Lazimpat Road, Kathmandu', 27.7215, 85.3238, today, '08:00-09:00', 'Call before entering; apartment 4B', 'PENDING'],
+    ['booking-2', 'Rohan Shrestha', 'Plumbing', '45 Patan Dhoka, Lalitpur', 27.6736, 85.3250, today, '09:30-10:30', 'Leaking kitchen sink', 'CONFIRMED'],
+    ['booking-3', 'Sita Gurung', 'Electrical', '8 Boudha Road, Kathmandu', 27.7212, 85.3620, today, '11:00-12:00', 'Power outage in the living room', 'IN_PROGRESS'],
+    ['booking-4', 'Arjun Karki', 'Water Tank Cleaning', '21 Baneshwor Heights, Kathmandu', 27.6915, 85.3420, today, '13:00-14:00', 'Completed by the morning crew', 'COMPLETED'],
+    ['booking-5', 'Priya Rai', 'Washing Machine Repair', '6 Jhamsikhel Lane, Lalitpur', 27.6810, 85.3135, today, '14:30-15:30', 'Customer cancelled after rescheduling', 'CANCELLED'],
+    ['booking-6', 'Nabin Tamang', 'Painting', '33 Budhanilkantha Road, Kathmandu', 27.7660, 85.3625, today, '15:00-17:00', 'Bring the colour samples', 'PENDING'],
+    ['booking-7', 'Elena Gurung', 'Solar Panel Check', '18 Kapan Marg, Kathmandu', 27.7470, 85.3650, tomorrow, '08:30-09:30', 'Roof access is available from the side gate', 'CONFIRMED'],
+    ['booking-8', 'Dipesh Shahi', 'Pest Control', '5 Kupondole Road, Lalitpur', 27.6868, 85.3176, tomorrow, '10:00-11:00', 'Please call 15 minutes before arrival', 'IN_PROGRESS'],
+  ].map(([id, customerName, serviceName, address, latitude, longitude, date, slot, notes, status]) => ({
+    id, customerName, serviceName, address, latitude, longitude, date, slot, notes, status,
+    version: 1,
+    statusHistory: ['COMPLETED', 'CANCELLED'].includes(status)
+      ? [{ status: status === 'COMPLETED' ? 'IN_PROGRESS' : 'CONFIRMED', changedAt: new Date().toISOString() }]
+      : [],
+  }));
+  const additionalBookings = Array.from({ length: 16 }, (_, i) => ({
+    id: `booking-${i + 9}`, customerName: ['Asha Sharma', 'Bikash Rai', 'Nisha Gurung'][i % 3],
     serviceName: ['AC Repair', 'Plumbing', 'Electrical'][i % 3],
-    address: `${i + 10} Main Street, Kathmandu`,
+    address: `${i + 25} Main Street, Kathmandu`,
     latitude: 27.7172 + (Math.floor(i / 6) - 1.5) * 0.008,
     longitude: 85.3240 + (i % 6 - 2.5) * 0.008,
     date: i % 4 === 3 ? tomorrow : today, slot: '09:00-10:00',
     notes: i % 2 ? 'Call before arrival' : '', status: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'][i % 3],
     version: 1, statusHistory: [],
   }));
+  return [...demoBookings, ...additionalBookings];
 }
 function seedServices() {
   return Array.from({ length: 22 }, (_, i) => ({
@@ -31,13 +48,17 @@ function seedServices() {
     description: 'Professional home service', price: 1000 + i * 100, active: true,
   }));
 }
-let bookings = seedBookings();
-let services = seedServices();
-const locations = [];
-const devices = [];
+const seedState = () => ({ bookings: seedBookings(), services: seedServices(), locations: [], devices: [] });
+let localState = seedState();
+
+async function stateForRequest() { return (await loadState(seedState)) ?? localState; }
+async function save(res, status, response, state) {
+  await saveState(state);
+  send(res, status, response);
+}
 
 function send(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 function error(res, status, code, message) { send(res, status, { error: { code, message } }); }
@@ -80,16 +101,17 @@ const publicUser = user => ({ id: user.id, email: user.email, role: user.role })
 function page(items, number) {
   return { items: items.slice((number - 1) * 10, number * 10), page: number, pageSize: 10, total: items.length, totalPages: Math.ceil(items.length / 10) };
 }
-function broadcast(value) {
-  for (const client of clients) if (client.readyState === 1) client.send(JSON.stringify(value));
-}
-
-async function handle(req, res) {
+async function handle(req, res, broadcast) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const path = url.pathname;
   const method = req.method;
   if (req.headers['x-mock-failure'] === 'network') { req.socket.destroy(); return; }
   if (req.headers['x-mock-failure'] === '500') { error(res, 500, 'SIMULATED_ERROR', 'Simulated failure'); return; }
+
+  if (method === 'GET' && path === '/health') {
+    await stateForRequest();
+    return send(res, 200, { ok: true });
+  }
 
   if (method === 'POST' && path === '/auth/login') {
     const input = await json(req, res); if (!input) return;
@@ -104,9 +126,11 @@ async function handle(req, res) {
   const user = authenticate(req.headers.authorization?.replace(/^Bearer /, ''));
   if (!user) return error(res, 401, 'UNAUTHORIZED', 'Valid token required');
   if (method === 'GET' && path === '/auth/me') return send(res, 200, publicUser(user));
+  const state = await stateForRequest();
+  const { bookings, services, locations, devices } = state;
   if (method === 'POST' && path === '/__test/reset') {
-    bookings = seedBookings(); services = seedServices(); locations.length = 0; devices.length = 0;
-    return send(res, 200, { ok: true });
+    localState = seedState();
+    return save(res, 200, { ok: true }, localState);
   }
   if (method === 'POST' && path === '/__test/events') {
     const input = await json(req, res); if (!input) return;
@@ -130,6 +154,7 @@ async function handle(req, res) {
       status: 'PENDING', version: 1, statusHistory: [],
     };
     bookings.push(booking);
+    await saveState(state);
     broadcast({ type: 'booking.created', booking });
     return send(res, 201, booking);
   }
@@ -168,6 +193,7 @@ async function handle(req, res) {
     if (!nextStatus[booking.status]?.includes(input.status)) return error(res, 409, 'INVALID_TRANSITION', 'Status transition not allowed');
     booking.statusHistory.push({ status: booking.status, changedAt: new Date().toISOString() });
     booking.status = input.status; booking.version += 1;
+    await saveState(state);
     broadcast({ type: booking.status === 'CANCELLED' ? 'booking.cancelled' : 'booking.updated', booking });
     return send(res, 200, booking);
   }
@@ -178,13 +204,13 @@ async function handle(req, res) {
       return error(res, 400, 'BAD_REQUEST', 'booking_id, lat, lng and recorded_at required');
     }
     locations.push({ ...input, userId: user.id });
-    return send(res, 200, { ok: true });
+    return save(res, 200, { ok: true }, state);
   }
   if (method === 'POST' && path === '/devices') {
     const input = await json(req, res); if (!input) return;
     if (!input.token) return error(res, 400, 'BAD_REQUEST', 'token required');
     devices.push({ ...input, userId: user.id });
-    return send(res, 200, { ok: true });
+    return save(res, 200, { ok: true }, state);
   }
   if (method === 'GET' && path === '/services') {
     const number = Number(url.searchParams.get('page') ?? 1);
@@ -197,7 +223,7 @@ async function handle(req, res) {
     const input = await json(req, res); if (!input) return;
     if (!input.name || !Number.isFinite(input.price) || input.price < 0) return error(res, 400, 'BAD_REQUEST', 'Valid name and price required');
     const service = { id: `service-${services.length + 1}`, name: input.name, description: input.description ?? '', price: input.price, active: true };
-    services.push(service); return send(res, 201, service);
+    services.push(service); return save(res, 201, service, state);
   }
   const serviceId = path.match(/^\/services\/([^/]+)$/)?.[1];
   if (method === 'GET' && serviceId) {
@@ -210,7 +236,7 @@ async function handle(req, res) {
     const input = await json(req, res); if (!input) return;
     if (!input.name || !Number.isFinite(input.price) || input.price < 0) return error(res, 400, 'BAD_REQUEST', 'Valid name and price required');
     Object.assign(service, { name: input.name, description: input.description ?? '', price: input.price });
-    return send(res, 200, service);
+    return save(res, 200, service, state);
   }
   const activeId = path.match(/^\/services\/([^/]+)\/active$/)?.[1];
   if (method === 'PATCH' && activeId) {
@@ -218,13 +244,24 @@ async function handle(req, res) {
     if (!service) return error(res, 404, 'NOT_FOUND', 'Service not found');
     const input = await json(req, res); if (!input) return;
     if (typeof input.active !== 'boolean') return error(res, 400, 'BAD_REQUEST', 'active must be boolean');
-    service.active = input.active; return send(res, 200, service);
+    service.active = input.active; return save(res, 200, service, state);
   }
   return error(res, 404, 'NOT_FOUND', 'Route not found');
 }
 
 export function createServer() {
-  const server = http.createServer((req, res) => { handle(req, res).catch(() => error(res, 500, 'INTERNAL_ERROR', 'Unexpected server error')); });
+  const hasRedis = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL) &&
+    (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN);
+  if (process.env.VERCEL && (!hasRedis || [
+    'MOCK_JWT_SECRET', 'ADMIN_PASSWORD', 'STAFF_PASSWORD',
+  ].some(name => !process.env[name]))) {
+    throw new Error('Set the mock credentials and Upstash Redis variables in Vercel');
+  }
+  const clients = new Set();
+  const broadcast = value => {
+    for (const client of clients) if (client.readyState === 1) client.send(JSON.stringify(value));
+  };
+  const server = http.createServer((req, res) => { handle(req, res, broadcast).catch(() => error(res, 500, 'INTERNAL_ERROR', 'Unexpected server error')); });
   const sockets = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -236,12 +273,46 @@ export function createServer() {
       clients.add(client);
       client.on('close', () => clients.delete(client));
       client.send(JSON.stringify({ type: 'connected' }));
+      if (process.env.VERCEL) watchBookings(client);
     });
   });
   return server;
 }
 
+async function watchBookings(client) {
+  let knownVersions = new Map();
+  let checking = false;
+  async function check() {
+    if (checking || client.readyState !== 1) return;
+    checking = true;
+    try {
+      const { bookings } = await stateForRequest();
+      const current = new Map(bookings.map(booking => [booking.id, booking.version]));
+      for (const booking of bookings) {
+        const previous = knownVersions.get(booking.id);
+        if (previous != null && previous === booking.version) continue;
+        if (knownVersions.size) {
+          const type = previous == null ? 'booking.created' : booking.status === 'CANCELLED' ? 'booking.cancelled' : 'booking.updated';
+          client.send(JSON.stringify({ type, booking }));
+        }
+      }
+      knownVersions = current;
+    } catch (cause) {
+      console.error('Booking update check failed:', cause);
+    } finally {
+      checking = false;
+    }
+  }
+  await check();
+  if (client.readyState !== 1) return;
+  const timer = setInterval(check, 5_000);
+  client.on('close', () => clearInterval(timer));
+}
+
+const server = createServer();
+export default server;
+
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const port = Number(process.env.PORT ?? 3000);
-  createServer().listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`Mock API listening on port ${port}`));
+  server.listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`Mock API listening on port ${port}`));
 }

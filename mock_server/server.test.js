@@ -24,13 +24,13 @@ async function call(path, method = 'GET', data, token = adminToken, headers = {}
 }
 
 test('login accepts only ADMIN and STAFF, and tokens restore a user', async () => {
-  const admin = await call('/auth/login', 'POST', { email: 'admin@serveeasy.test', password: 'admin123' }, null);
+  const admin = await call('/auth/login', 'POST', { email: 'admin@serveeasy.test', password: 'admin@123' }, null);
   assert.equal(admin.status, 200);
   adminToken = admin.body.token;
   assert.equal(admin.body.access_token, adminToken);
   assert.equal(admin.body.expires_in, 3600);
   assert.equal((await call('/auth/me')).body.role, 'ADMIN');
-  const staff = await call('/auth/login', 'POST', { email: 'staff@serveeasy.test', password: 'staff123' }, null);
+  const staff = await call('/auth/login', 'POST', { email: 'staff@serveeasy.test', password: 'staff@123' }, null);
   assert.equal(staff.status, 200);
   staffToken = staff.body.token;
   assert.equal((await call('/auth/login', 'POST', { email: 'guest@serveeasy.test', password: 'guest123' }, null)).status, 403);
@@ -43,7 +43,12 @@ test('bookings paginate, filter and report conflicts', async () => {
   const list = await call('/admin/bookings?page=2');
   assert.equal(list.body.items.length, 10);
   assert.equal(list.body.total, 24);
-  assert.equal((await call('/admin/bookings?q=Asha')).body.total, 8);
+  const demo = await call('/admin/bookings?page=1');
+  assert.deepEqual(demo.body.items.slice(0, 8).map(item => item.customerName), [
+    'Maya Thapa', 'Rohan Shrestha', 'Sita Gurung', 'Arjun Karki',
+    'Priya Rai', 'Nabin Tamang', 'Elena Gurung', 'Dipesh Shahi',
+  ]);
+  assert.equal((await call('/admin/bookings?q=Asha')).body.total, 6);
   assert.equal((await call('/admin/bookings?page=0')).status, 400);
   assert.equal((await call('/admin/bookings/missing')).status, 404);
   const conflict = await call('/admin/bookings/booking-1/status', 'PATCH', { status: 'CONFIRMED', expectedVersion: 0 });

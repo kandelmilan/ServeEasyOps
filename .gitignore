@@ -22,3 +22,8 @@ flutter_catalogue/.metadata
 *.aab
 *.log
 mock_server/node_modules/
+.vercel/
+.env
+.env.*
+.vercel
+.env*
