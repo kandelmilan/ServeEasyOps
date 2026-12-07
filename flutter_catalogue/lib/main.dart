@@ -51,7 +51,7 @@ class _CatalogueAppState extends ConsumerState<CatalogueApp> {
       title: 'ServeEasy Services',
       debugShowCheckedModeBanner: false,
       theme: catalogueTheme(Brightness.light),
-      darkTheme: catalogueTheme(Brightness.dark),
+      themeMode: ThemeMode.light,
       home: loading
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : session == null

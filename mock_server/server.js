@@ -15,14 +15,14 @@ function seedBookings() {
   const today = new Date().toISOString().slice(0, 10);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const demoBookings = [
-    ['booking-1', 'Maya Thapa', 'AC Repair', '12 Lazimpat Road, Kathmandu', 27.7215, 85.3238, today, '08:00-09:00', 'Call before entering; apartment 4B', 'PENDING'],
-    ['booking-2', 'Rohan Shrestha', 'Plumbing', '45 Patan Dhoka, Lalitpur', 27.6736, 85.3250, today, '09:30-10:30', 'Leaking kitchen sink', 'CONFIRMED'],
-    ['booking-3', 'Sita Gurung', 'Electrical', '8 Boudha Road, Kathmandu', 27.7212, 85.3620, today, '11:00-12:00', 'Power outage in the living room', 'IN_PROGRESS'],
-    ['booking-4', 'Arjun Karki', 'Water Tank Cleaning', '21 Baneshwor Heights, Kathmandu', 27.6915, 85.3420, today, '13:00-14:00', 'Completed by the morning crew', 'COMPLETED'],
-    ['booking-5', 'Priya Rai', 'Washing Machine Repair', '6 Jhamsikhel Lane, Lalitpur', 27.6810, 85.3135, today, '14:30-15:30', 'Customer cancelled after rescheduling', 'CANCELLED'],
-    ['booking-6', 'Nabin Tamang', 'Painting', '33 Budhanilkantha Road, Kathmandu', 27.7660, 85.3625, today, '15:00-17:00', 'Bring the colour samples', 'PENDING'],
-    ['booking-7', 'Elena Gurung', 'Solar Panel Check', '18 Kapan Marg, Kathmandu', 27.7470, 85.3650, tomorrow, '08:30-09:30', 'Roof access is available from the side gate', 'CONFIRMED'],
-    ['booking-8', 'Dipesh Shahi', 'Pest Control', '5 Kupondole Road, Lalitpur', 27.6868, 85.3176, tomorrow, '10:00-11:00', 'Please call 15 minutes before arrival', 'IN_PROGRESS'],
+    ['booking-1', 'Maya Thapa', 'AC Repair', '12 Lazimpat Road, Kathmandu', 27.7354, 85.3178, today, '08:00-09:00', 'Call before entering; apartment 4B', 'PENDING'],
+    ['booking-2', 'Rohan Shrestha', 'Plumbing', '45 Patan Dhoka, Lalitpur', 27.6727, 85.3247, today, '09:30-10:30', 'Leaking kitchen sink', 'CONFIRMED'],
+    ['booking-3', 'Sita Gurung', 'Electrical', '8 Boudha Road, Kathmandu', 27.7215, 85.3621, today, '11:00-12:00', 'Power outage in the living room', 'IN_PROGRESS'],
+    ['booking-4', 'Arjun Karki', 'Water Tank Cleaning', '21 Baneshwor Heights, Kathmandu', 27.6867, 85.3420, today, '13:00-14:00', 'Completed by the morning crew', 'COMPLETED'],
+    ['booking-5', 'Priya Rai', 'Washing Machine Repair', '6 Jhamsikhel Lane, Lalitpur', 27.6814, 85.3136, today, '14:30-15:30', 'Customer cancelled after rescheduling', 'CANCELLED'],
+    ['booking-6', 'Nabin Tamang', 'Painting', '33 Budhanilkantha Road, Kathmandu', 27.7663, 85.3624, today, '15:00-17:00', 'Bring the colour samples', 'PENDING'],
+    ['booking-7', 'Elena Gurung', 'Solar Panel Check', '18 Kapan Marg, Kathmandu', 27.7476, 85.3652, tomorrow, '08:30-09:30', 'Roof access is available from the side gate', 'CONFIRMED'],
+    ['booking-8', 'Dipesh Shahi', 'Pest Control', '5 Kupondole Road, Lalitpur', 27.6861, 85.3174, tomorrow, '10:00-11:00', 'Please call 15 minutes before arrival', 'IN_PROGRESS'],
   ].map(([id, customerName, serviceName, address, latitude, longitude, date, slot, notes, status]) => ({
     id, customerName, serviceName, address, latitude, longitude, date, slot, notes, status,
     version: 1,
@@ -30,12 +30,16 @@ function seedBookings() {
       ? [{ status: status === 'COMPLETED' ? 'IN_PROGRESS' : 'CONFIRMED', changedAt: new Date().toISOString() }]
       : [],
   }));
+  const additionalLocations = [
+    [27.6936, 85.2807], [27.6710, 85.4298], [27.6794, 85.3904], [27.7048, 85.2777],
+    [27.7493, 85.3330], [27.6590, 85.3245], [27.7187, 85.3450], [27.7337, 85.2902],
+    [27.6972, 85.3293], [27.7122, 85.3941], [27.7570, 85.3070], [27.6683, 85.3150],
+    [27.7056, 85.3580], [27.6876, 85.3650], [27.7261, 85.3822], [27.7448, 85.3905],
+  ];
   const additionalBookings = Array.from({ length: 16 }, (_, i) => ({
     id: `booking-${i + 9}`, customerName: ['Asha Sharma', 'Bikash Rai', 'Nisha Gurung'][i % 3],
     serviceName: ['AC Repair', 'Plumbing', 'Electrical'][i % 3],
-    address: `${i + 25} Main Street, Kathmandu`,
-    latitude: 27.7172 + (Math.floor(i / 6) - 1.5) * 0.008,
-    longitude: 85.3240 + (i % 6 - 2.5) * 0.008,
+    address: `${i + 25} Main Street, Kathmandu`, latitude: additionalLocations[i][0], longitude: additionalLocations[i][1],
     date: i % 4 === 3 ? tomorrow : today, slot: '09:00-10:00',
     notes: i % 2 ? 'Call before arrival' : '', status: ['PENDING', 'CONFIRMED', 'IN_PROGRESS'][i % 3],
     version: 1, statusHistory: [],
@@ -48,10 +52,18 @@ function seedServices() {
     description: 'Professional home service', price: 1000 + i * 100, active: true,
   }));
 }
-const seedState = () => ({ bookings: seedBookings(), services: seedServices(), locations: [], devices: [] });
+const seedState = () => ({ seedVersion: 2, bookings: seedBookings(), services: seedServices(), locations: [], devices: [] });
 let localState = seedState();
 
-async function stateForRequest() { return (await loadState(seedState)) ?? localState; }
+async function stateForRequest() {
+  const state = (await loadState(seedState)) ?? localState;
+  if (state.seedVersion !== 2) {
+    const refreshed = seedState();
+    await saveState(refreshed);
+    return refreshed;
+  }
+  return state;
+}
 async function save(res, status, response, state) {
   await saveState(state);
   send(res, status, response);

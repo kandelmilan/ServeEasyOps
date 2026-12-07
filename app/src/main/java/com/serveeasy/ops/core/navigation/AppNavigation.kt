@@ -77,7 +77,9 @@ fun AppNavigation(
             .value
             ?.destination
             ?.route
-    Scaffold(containerColor = Color.Transparent, topBar = {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -90,8 +92,11 @@ fun AppNavigation(
                 TextButton(onClick = onSignOut) { Text("Sign out") }
             }
         }
-    }, bottomBar = {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        }, bottomBar = {
+        NavigationBar(
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
+        ) {
             Destination.entries.forEach { destination ->
                 NavigationBarItem(
                     selected =
@@ -124,7 +129,8 @@ fun AppNavigation(
                 )
             }
         }
-    }) { padding ->
+        },
+    ) { padding ->
         NavHost(controller, startDestination = Destination.Dashboard.name, modifier = Modifier.fillMaxSize().padding(padding)) {
             composable(Destination.Dashboard.name) {
                 val state = dashboard.state.collectAsStateWithLifecycle().value
